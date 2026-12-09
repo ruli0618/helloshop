@@ -4,8 +4,8 @@ const otherMembers = members.filter(name => name !== '小田さくら');
 const groups = [
   ['臨時店先行販売', [
     ['ミニフォトセット（4枚）',600,['小田さくら'],null,352],
-    ['ミニフォトセット（3枚）',450,otherMembers,null,355],
-    ['トートバッグ',1300,null,null,363,'価格要確認']
+    ['ミニフォトセット（3枚）',300,otherMembers,null,355],
+    ['トートバッグ',3000,null,null,363]
   ]],
   ['小田さくら 卒業記念', [
     ['ポストカード5枚セット',1200,['ライブ A','ライブ B','ライブ C','ライブ D','卒業記念'],null,[371,374,377,380,383]],
@@ -20,17 +20,25 @@ const groups = [
     ['Lonely...But not Alone（カラフル衣装）',1300,members.slice(0,8),1,451],
     ['Lonely...But not Alone（青衣装）',1300,members,1,463],
     ['YesかNoか私か（パステル衣装）',1300,members,1,474],
-    ['YesかNoか私か（ベージュ・ピンク衣装）',1300,members,1,485,'価格要確認'],
+    ['YesかNoか私か（ベージュ・ピンク衣装）',1300,members,1,485],
     ['ショップオリジナル ギークコア',1300,members,1,491]
   ]],
   ['季節・メンバーグッズ', [
-    ['2026クリスマスカード＆フォト',1300,members,null,500,'価格要確認'],
-    ['おなまえ缶バッジ',1300,members,null,509,'価格要確認']
+    ['2026クリスマスカード＆フォト',800,members,null,500],
+    ['おなまえ缶バッジ',500,members,null,509]
   ]],
   ['コレクション（ランダム）', [
     ['モーニング娘。衣装キーホルダー第二弾',1200,null,3,519]
   ]]
 ];
+// Keep the original catalog keys so saved plans and transfer codes still work.
+const displayNames = new Map([
+  ['ミニフォトセット（3枚）','ミニフォトセット（2枚）'],
+  ['Lonely...But not Alone（カラフル衣装）','Lonely...But not Alone 【A】'],
+  ['Lonely...But not Alone（青衣装）','Lonely...But not Alone 【B】'],
+  ['YesかNoか私か（パステル衣装）','YesかNoか私か 【A】'],
+  ['YesかNoか私か（ベージュ・ピンク衣装）','YesかNoか私か 【B】']
+]);
 const key = 'helloshop-212048-v1';
 const get = id => document.getElementById(id);
 let state = {};
@@ -88,7 +96,7 @@ function refresh() {
     line.innerHTML = '<div class="receipt-product"><strong></strong><span></span></div><span class="receipt-qty"></span><b></b>';
     line.querySelector('strong').textContent = row.label;
     const memo = saved[row.id]?.memo;
-    line.querySelector('.receipt-product span').textContent = [yen.format(row.price)+' / 点', row.priceNote, memo].filter(Boolean).join(' · ');
+    line.querySelector('.receipt-product span').textContent = [yen.format(row.price)+' / 点', memo].filter(Boolean).join(' · ');
     line.querySelector('.receipt-qty').textContent = '×'+row.qty;
     line.querySelector('b').textContent = yen.format(lineTotal);
     if (officialImagesEnabled) line.prepend(productImage(row.imageSource));
@@ -117,17 +125,18 @@ for (const [group, products, notice] of groups) {
     detail.textContent = notice;
     section.append(detail);
   }
-  for (const [name,price,variants,officialLimit,images,priceNote] of products) {
+  for (const [name,price,variants,officialLimit,images] of products) {
+    const displayName = displayNames.get(name) ?? name;
     const imageFor = index => 'products/'+(Array.isArray(images) ? images[index] : images)+'.webp';
     let memberGroup;
     if (variants?.length > 1) {
       const element = document.createElement('details');
       element.className = 'member-group';
       element.innerHTML = '<summary><strong></strong><span class="meta"></span></summary><div class="member-options"></div>';
-      element.querySelector('strong').textContent = name;
+      element.querySelector('strong').textContent = displayName;
       if (officialImagesEnabled) element.querySelector('summary').prepend(productImage(imageFor(0)));
       const info = element.querySelector('.meta');
-      info.append(yen.format(price)+' · '+variants.length+'種'+(priceNote ? ' · '+priceNote : ''));
+      info.append(yen.format(price)+' · '+variants.length+'種');
       const count = document.createElement('span');
       info.append(count);
       memberGroup = {element,count,rows:[]};
@@ -137,22 +146,22 @@ for (const [group, products, notice] of groups) {
     for (const [variantIndex, variant] of (variants || ['']).entries()) {
       const imageSource = imageFor(variantIndex);
       const id = [group,name,variant].join('|');
-      const label = variant ? name+'（'+variant+'）' : name;
+      const label = variant ? displayName+'（'+variant+'）' : displayName;
       const element = document.createElement('div');
       element.className = 'item';
       element.innerHTML = '<div class="item-head"><div><div class="item-name"></div><span class="variant"></span><span class="meta"></span><span class="sub"></span></div><div class="controls"><button type="button">−</button><input class="qty" type="number" min="0" step="1" inputmode="numeric"><button type="button">＋</button></div></div><details><summary></summary><input class="memo" type="text" placeholder="例：友人の分も購入"></details>';
-      element.querySelector('.item-name').textContent = name;
+      element.querySelector('.item-name').textContent = displayName;
       if (officialImagesEnabled) element.querySelector('.item-head').prepend(productImage(imageSource));
       element.querySelector('.item-name').hidden = Boolean(memberGroup);
       element.querySelector('.variant').textContent = variant;
-      element.querySelector('.meta').textContent = yen.format(price)+(officialLimit ? ' · 1会計'+officialLimit+'点まで' : '')+(priceNote ? ' · '+priceNote : '');
+      element.querySelector('.meta').textContent = yen.format(price)+(officialLimit ? ' · 1会計'+officialLimit+'点まで' : '');
       const [minus,plus] = element.querySelectorAll('button');
       const input = element.querySelector('.qty');
       const memo = element.querySelector('.memo');
       const memoTitle = element.querySelector('summary');
       const limit = officialLimit || 9999;
       const clamp = value => Math.min(limit,Math.max(0,Math.floor(Number(value)||0)));
-      const row = {id,element,label,price,limit,officialLimit,imageSource,priceNote,qty:clamp(saved[id]?.qty),minus,plus,sub:element.querySelector('.sub'),search:normalize(group+' '+label)};
+      const row = {id,element,label,price,limit,officialLimit,imageSource,qty:clamp(saved[id]?.qty),minus,plus,sub:element.querySelector('.sub'),search:normalize(group+' '+label)};
       input.value = row.qty;
       input.max = limit;
       memo.value = saved[id]?.memo || '';
