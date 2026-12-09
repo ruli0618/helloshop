@@ -4,23 +4,6 @@
 <main class="wrap layout"><section aria-labelledby="catalog-title"><div class="section-head"><h2 id="catalog-title">グッズ一覧</h2><span>税込価格</span></div><div class="filters"><input id="search" type="search" aria-label="商品名・メンバー名で検索" placeholder="商品名・メンバー名で検索"><label><input id="selected" type="checkbox"> 選択済みのみ</label><label id="image-toggle-label" hidden><input id="show-product-images" type="checkbox"> 商品画像を表示</label></div><p id="shop-notice" class="meta">「価格要確認」は公式告知の記載額または同シリーズの価格による目安です。販売価格・購入制限は売り場でご確認ください。</p><div id="catalog"></div></section>
 </main>
 <footer class="checkout-bar"><div class="wrap checkout-inner"><div class="checkout-total" aria-live="polite"><span>税込合計</span><strong id="total">￥0</strong><span id="count">0点</span></div><button type="button" id="open-receipt" aria-haspopup="dialog">購入予定を見る</button></div></footer>
-<dialog id="gacha-dialog" aria-labelledby="gacha-title">
-  <div class="receipt-header"><h2 id="gacha-title">ランダムグッズガチャ</h2><form method="dialog"><button type="submit">閉じる</button></form></div>
-  <div class="receipt-body">
-    <form id="gacha-form">
-      <div class="gacha-fields">
-        <label>抽選方法<select id="gacha-mode"><option value="budget">予算内でランダム</option><option value="maximum">予算上限に近づける</option><option value="quantity">予算なし・個数を抽選</option></select></label>
-        <label id="gacha-budget-label">ガチャ予算（円）<input id="gacha-budget" type="number" inputmode="numeric" min="1" step="1" value="3000" required></label>
-      </div>
-      <fieldset id="gacha-products"><legend>対象グッズ</legend></fieldset>
-      <p id="gacha-help" class="meta">予算を上限に、合計点数と組み合わせを抽選します。</p>
-      <button type="submit" class="gacha-button">ガチャを回す</button>
-    </form>
-    <p id="gacha-status" role="status"></p>
-    <ul id="gacha-results" aria-label="ガチャの結果"></ul>
-    <button type="button" id="gacha-add" class="gacha-button" hidden>結果の個数で上書き</button>
-  </div>
-</dialog>
 <dialog id="purchase-dialog" aria-labelledby="summary-title">
   <div class="receipt-header"><h2 id="summary-title">購入予定</h2><form method="dialog"><button type="submit">一覧へ戻る</button></form></div>
   <div class="receipt-body">

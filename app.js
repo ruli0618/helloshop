@@ -28,7 +28,7 @@ const groups = [
     ['おなまえ缶バッジ',1300,members,null,509,'価格要確認']
   ]],
   ['コレクション（ランダム）', [
-    ['モーニング娘。衣装キーホルダー第二弾',1200,null,3,519,'',true]
+    ['モーニング娘。衣装キーホルダー第二弾',1200,null,3,519]
   ]]
 ];
 const key = 'helloshop-212048-v1';
@@ -117,7 +117,7 @@ for (const [group, products, notice] of groups) {
     detail.textContent = notice;
     section.append(detail);
   }
-  for (const [name,price,variants,officialLimit,images,priceNote,randomPack] of products) {
+  for (const [name,price,variants,officialLimit,images,priceNote] of products) {
     const imageFor = index => 'products/'+(Array.isArray(images) ? images[index] : images)+'.webp';
     let memberGroup;
     if (variants?.length > 1) {
@@ -153,7 +153,6 @@ for (const [group, products, notice] of groups) {
       const limit = officialLimit || 9999;
       const clamp = value => Math.min(limit,Math.max(0,Math.floor(Number(value)||0)));
       const row = {id,element,label,price,limit,officialLimit,imageSource,priceNote,qty:clamp(saved[id]?.qty),minus,plus,sub:element.querySelector('.sub'),search:normalize(group+' '+label)};
-      row.randomPack = Boolean(randomPack);
       input.value = row.qty;
       input.max = limit;
       memo.value = saved[id]?.memo || '';
@@ -273,146 +272,4 @@ get('restore-transfer').onclick = () => {
   transferField.value = '';
   transferStatus.textContent = persisted ? '購入個数とメモを復元しました。' : '復元しましたが、このブラウザに保存できませんでした。';
 };
-const gachaDialog = get('gacha-dialog');
-const gachaForm = get('gacha-form');
-const gachaMode = get('gacha-mode');
-const gachaBudget = get('gacha-budget');
-const gachaProducts = get('gacha-products');
-const gachaStatus = get('gacha-status');
-const gachaResults = get('gacha-results');
-const gachaAdd = get('gacha-add');
-const gachaRoll = gachaForm.querySelector('button');
-let proposal = [];
-const productChoices = rows.filter(row => row.randomPack).map(row => {
-  const label = document.createElement('label');
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.checked = true;
-  label.append(checkbox,' '+row.label);
-  gachaProducts.append(label);
-  return {row,checkbox};
-});
-const gachaOpen = document.createElement('button');
-gachaOpen.type = 'button';
-gachaOpen.className = 'gacha-button';
-gachaOpen.textContent = 'ランダムグッズガチャ';
-gachaOpen.setAttribute('aria-haspopup','dialog');
-document.querySelector('.filters').append(gachaOpen);
-gachaOpen.onclick = () => gachaDialog.showModal();
-
-function chooseGoods(candidates, budget, maximize = false) {
-  const samplesByValue = new Map();
-  const counts = [];
-  function tryQuantities(index, total, quantity) {
-    if (index === candidates.length) {
-      if (!quantity) return;
-      const value = maximize ? total : quantity;
-      const sample = samplesByValue.get(value) || {combinations:0,counts:[]};
-      sample.combinations++;
-      if (Math.random() < 1/sample.combinations) sample.counts = counts.slice();
-      samplesByValue.set(value,sample);
-      return;
-    }
-    const row = candidates[index];
-    const max = Math.min(row.limit, Math.floor((budget-total)/row.price));
-    for (let qty = 0; qty <= max; qty++) {
-      counts[index] = qty;
-      tryQuantities(index+1, total+qty*row.price, quantity+qty);
-    }
-  }
-  tryQuantities(0,0,0);
-  if (!samplesByValue.size) return [];
-  const highest = maximize ? Math.max(...samplesByValue.keys()) : 0;
-  const tolerance = maximize ? Math.min(...candidates.map(row => row.price)) : 0;
-  const samples = [...samplesByValue.entries()]
-    .filter(([value]) => !maximize || value >= highest-tolerance)
-    .map(([,sample]) => sample);
-  const chosen = samples[Math.floor(Math.random()*samples.length)].counts;
-  return chosen.map((qty,index) => ({row:candidates[index],qty})).filter(item => item.qty);
-}
-
-function drawQuantities(candidates) {
-  if (!candidates.length) return [];
-  const ranges = candidates.map(row => row.limit+1);
-  const combinations = ranges.reduce((total,range) => total*range,1);
-  // The all-zero combination is index 0. Sample the remaining combinations uniformly.
-  let index = 1+Math.floor(Math.random()*(combinations-1));
-  return candidates.map((row,i) => {
-    const qty = index % ranges[i];
-    index = Math.floor(index/ranges[i]);
-    return {row,qty};
-  }).filter(item => item.qty);
-}
-
-function clearProposal() {
-  proposal = [];
-  gachaResults.replaceChildren();
-  gachaStatus.textContent = '';
-  gachaAdd.hidden = true;
-  gachaRoll.textContent = 'ガチャを回す';
-}
-function updateGachaMode() {
-  const byBudget = gachaMode.value !== 'quantity';
-  get('gacha-budget-label').hidden = !byBudget;
-  gachaBudget.disabled = !byBudget;
-  const help = {
-    budget: '予算を上限に、合計点数と組み合わせを抽選します。',
-    maximum: '予算内で高めの組み合わせを抽選します。予算ぴったりの候補があっても、おつりが出ることがあります。',
-    quantity: '各商品の購入上限内で個数を抽選します。'
-  };
-  get('gacha-help').textContent = help[gachaMode.value]+' 反映すると、結果に出た商品の個数を上書きします。';
-}
-gachaForm.oninput = () => {
-  updateGachaMode();
-  clearProposal();
-};
-updateGachaMode();
-gachaForm.onsubmit = event => {
-  event.preventDefault();
-  const byBudget = gachaMode.value !== 'quantity';
-  const budget = gachaBudget.valueAsNumber;
-  if (byBudget && (!Number.isSafeInteger(budget) || budget < 1)) return;
-  clearProposal();
-  const selected = productChoices.filter(choice => choice.checkbox.checked).map(choice => choice.row);
-  if (!selected.length) {
-    gachaStatus.textContent = '対象グッズを1種類以上選んでください。';
-    return;
-  }
-  proposal = byBudget ? chooseGoods(selected,budget,gachaMode.value === 'maximum') : drawQuantities(selected);
-  if (!proposal.length) {
-    gachaStatus.textContent = '予算内で追加できるグッズがありません。';
-    return;
-  }
-  let total = 0;
-  let count = 0;
-  for (const {row,qty} of proposal) {
-    const subtotal = row.price*qty;
-    total += subtotal;
-    count += qty;
-    const line = document.createElement('li');
-    const name = document.createElement('span');
-    name.textContent = row.label+' × '+qty;
-    const price = document.createElement('strong');
-    price.textContent = yen.format(subtotal);
-    if (officialImagesEnabled) line.append(productImage(row.imageSource));
-    line.append(name,price);
-    gachaResults.append(line);
-  }
-  gachaStatus.textContent = '税込 '+yen.format(total)+'（'+count+'点）'+(byBudget ? ' · 残り '+yen.format(budget-total) : '');
-  gachaAdd.hidden = false;
-  gachaRoll.textContent = 'もう一度回す';
-};
-gachaAdd.onclick = () => {
-  for (const {row,qty} of proposal) {
-    const entry = {qty,memo:saved[row.id]?.memo || ''};
-    saved[row.id] = entry;
-    row.restore(entry);
-  }
-  const updated = proposal.length;
-  clearProposal();
-  const persisted = save();
-  refresh();
-  gachaStatus.textContent = updated+'種類の購入予定数を上書きしました。'+(persisted ? '' : ' ブラウザへの保存に失敗しました。');
-};
-gachaDialog.addEventListener('close',clearProposal);
 refresh();
