@@ -328,21 +328,21 @@ get('counter-copy').onclick = async () => {
   const order = ['注文メモ',counterVenue,'',...lines,'',counterTotal.textContent].join('\n');
   counterFallback.value = order;
   counterFallback.hidden = false;
-  try {
-    await navigator.clipboard.writeText(order);
-    if (counterDialog.open && counterItems === items) {
-      counterStatus.textContent = '注文メモをコピーしました。下のテキストから手動でもコピーできます。';
-    }
-  } catch {
-    if (!counterDialog.open || counterItems !== items) return;
-    counterFallback.focus();
-    counterFallback.select();
-    counterFallback.setSelectionRange(0,order.length);
-    let copied = false;
-    try { copied = document.execCommand('copy'); } catch {}
-    counterStatus.textContent = copied ? '注文メモをコピーしました。' :
-      '下のテキストを長押しして「すべてを選択」→「コピー」を選んでください。';
+  // Some mobile browsers only allow copying in the synchronous tap handler.
+  counterFallback.focus({preventScroll:true});
+  counterFallback.select();
+  counterFallback.setSelectionRange(0,order.length);
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch {}
+  if (!copied) {
+    try {
+      await navigator.clipboard.writeText(order);
+      copied = true;
+    } catch {}
   }
+  if (!counterDialog.open || counterItems !== items) return;
+  counterStatus.textContent = copied ? '注文メモをコピーしました。' :
+    '下のテキストを長押しして「すべてを選択」→「コピー」を選んでください。';
 };
 
 function wrapImageText(context, text, width) {
