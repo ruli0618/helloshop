@@ -111,6 +111,7 @@ function refresh() {
   get('empty').hidden = visible > 0;
   receipt.replaceChildren(lines);
   get('receipt-empty').hidden = count > 0;
+  get('open-counter').hidden = !count;
   get('receipt-total').textContent = get('total').textContent = yen.format(total);
   get('receipt-count').textContent = get('count').textContent = count+'点';
 }
@@ -161,7 +162,9 @@ for (const [group, products, notice] of groups) {
       const memoTitle = element.querySelector('summary');
       const limit = officialLimit || 9999;
       const clamp = value => Math.min(limit,Math.max(0,Math.floor(Number(value)||0)));
-      const row = {id,element,label,price,limit,officialLimit,imageSource,qty:clamp(saved[id]?.qty),minus,plus,sub:element.querySelector('.sub'),search:normalize(group+' '+label)};
+      const counterName = group === 'フィギュアスタンドキーホルダー' ? displayName+' フィギュアスタンドキーホルダー' :
+        group === '小田さくら 卒業記念' ? '小田さくら '+displayName : displayName;
+      const row = {id,element,label,counterName,variant,price,limit,officialLimit,imageSource,qty:clamp(saved[id]?.qty),minus,plus,sub:element.querySelector('.sub'),search:normalize(group+' '+label)};
       input.value = row.qty;
       input.max = limit;
       memo.value = saved[id]?.memo || '';
@@ -281,4 +284,141 @@ get('restore-transfer').onclick = () => {
   transferField.value = '';
   transferStatus.textContent = persisted ? '購入個数とメモを復元しました。' : '復元しましたが、このブラウザに保存できませんでした。';
 };
+const counterDialog = get('counter-dialog');
+const counterList = get('counter-list');
+const counterTotal = get('counter-total');
+const counterStatus = get('counter-status');
+const counterPreview = get('counter-preview');
+const counterDownload = get('counter-download');
+const counterFallback = get('counter-copy-fallback');
+const counterVenue = counterDialog.querySelector('.counter-venue').textContent;
+let counterItems = [];
+let counterImageUrl;
+
+get('open-counter').onclick = () => {
+  counterItems = rows.filter(row => row.qty > 0).map(({counterName,variant,qty,price}) => ({counterName,variant,qty,price}));
+  const count = counterItems.reduce((sum,item) => sum+item.qty,0);
+  const total = counterItems.reduce((sum,item) => sum+item.qty*item.price,0);
+  counterTotal.textContent = '合計 '+count+'点　税込 '+yen.format(total);
+  counterList.replaceChildren(...counterItems.map(item => {
+    const line = document.createElement('li');
+    const product = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = item.counterName;
+    product.append(name);
+    if (item.variant) {
+      const variant = document.createElement('span');
+      variant.textContent = item.variant;
+      product.append(variant);
+    }
+    const quantity = document.createElement('b');
+    quantity.textContent = item.qty+'点';
+    line.append(product,quantity);
+    return line;
+  }));
+  counterStatus.textContent = '';
+  counterDialog.showModal();
+};
+
+get('counter-copy').onclick = async () => {
+  const lines = counterItems.map(item => item.counterName+(item.variant ? '（'+item.variant+'）' : '')+' × '+item.qty+'点');
+  const order = ['注文メモ',counterVenue,'',...lines,'',counterTotal.textContent].join('\n');
+  try {
+    await navigator.clipboard.writeText(order);
+    counterFallback.hidden = true;
+    counterStatus.textContent = '注文メモをコピーしました。';
+  } catch {
+    counterFallback.value = order;
+    counterFallback.hidden = false;
+    counterFallback.focus();
+    counterFallback.select();
+    counterStatus.textContent = 'テキストを選択しました。コピー操作で保存できます。';
+  }
+};
+
+function wrapImageText(context, text, width) {
+  const lines = [];
+  let line = '';
+  for (const character of text) {
+    if (line && context.measureText(line+character).width > width) {
+      lines.push(line);
+      line = '';
+    }
+    line += character;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function makeCounterImage(items) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  canvas.width = 720;
+  const nameFont = 'bold 26px system-ui, sans-serif';
+  context.font = nameFont;
+  const blocks = items.map(item => {
+    const lines = wrapImageText(context,item.counterName,520);
+    return {lines,item,height:Math.max(66,lines.length*34+(item.variant ? 34 : 0)+28)};
+  });
+  canvas.height = 202+blocks.reduce((height,block) => height+block.height,0);
+  context.fillStyle = '#fff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.fillStyle = '#241831';
+  context.textBaseline = 'top';
+  context.font = 'bold 40px system-ui, sans-serif';
+  context.fillText('注文メモ',28,22);
+  context.font = '24px system-ui, sans-serif';
+  context.fillText(counterVenue,28,79);
+  let y = 120;
+  for (const {lines,item,height} of blocks) {
+    context.fillStyle = '#d9d0e3';
+    context.fillRect(28,y,664,2);
+    context.fillStyle = '#241831';
+    context.font = nameFont;
+    lines.forEach((line,index) => context.fillText(line,28,y+14+index*34));
+    if (item.variant) {
+      context.font = '24px system-ui, sans-serif';
+      context.fillText(item.variant,28,y+14+lines.length*34);
+    }
+    context.font = 'bold 34px system-ui, sans-serif';
+    context.textAlign = 'right';
+    context.fillText(item.qty+'点',692,y+12);
+    context.textAlign = 'left';
+    y += height;
+  }
+  context.fillStyle = '#f0e7f8';
+  context.fillRect(0,y,720,82);
+  context.fillStyle = '#241831';
+  context.font = 'bold 29px system-ui, sans-serif';
+  context.fillText(counterTotal.textContent,28,y+22);
+  return canvas;
+}
+
+get('counter-image').onclick = () => {
+  const items = counterItems;
+  try {
+    makeCounterImage(items).toBlob(blob => {
+      if (!counterDialog.open || counterItems !== items) return;
+      if (!blob) {
+        counterStatus.textContent = '画像を作れませんでした。テキストのコピーをお試しください。';
+        return;
+      }
+      if (counterImageUrl) URL.revokeObjectURL(counterImageUrl);
+      counterImageUrl = URL.createObjectURL(blob);
+      counterPreview.src = counterDownload.href = counterImageUrl;
+      counterPreview.hidden = counterDownload.hidden = false;
+      counterStatus.textContent = '「PNGを保存」を押すか、スマホではプレビューを長押しして保存できます。';
+    },'image/png');
+  } catch {
+    counterStatus.textContent = '画像を作れませんでした。テキストのコピーをお試しください。';
+  }
+};
+counterDialog.addEventListener('close', () => {
+  counterFallback.hidden = counterPreview.hidden = counterDownload.hidden = true;
+  counterFallback.value = '';
+  counterPreview.removeAttribute('src');
+  counterDownload.removeAttribute('href');
+  if (counterImageUrl) URL.revokeObjectURL(counterImageUrl);
+  counterImageUrl = undefined;
+});
 refresh();

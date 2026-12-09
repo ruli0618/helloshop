@@ -9,6 +9,7 @@
   <div class="receipt-body">
     <div class="receipt-total"><span>税込合計</span><strong id="receipt-total">￥0</strong><span id="receipt-count">0点</span></div>
     <p id="receipt-empty" class="meta">商品一覧で個数を入力すると、ここに表示されます。</p>
+    <button type="button" id="open-counter" class="counter-action" aria-haspopup="dialog" hidden>店員さんに見せる</button>
     <ul id="receipt" aria-label="選択した商品"></ul>
     <label class="note">全体メモ<textarea id="note" rows="3" placeholder="買う順番、予算など"></textarea></label>
     <p id="save-status" role="status">個数とメモはこのブラウザに自動保存</p>
@@ -19,6 +20,22 @@
       <div class="transfer-actions"><button type="button" id="copy-transfer">コードを作成・コピー</button><button type="button" id="restore-transfer">貼り付けたコードで復元</button></div>
       <p class="meta" id="transfer-status" role="status"></p>
     </details>
+  </div>
+</dialog>
+<dialog id="counter-dialog" aria-labelledby="counter-title">
+  <div class="receipt-header"><h2 id="counter-title">注文メモ</h2><form method="dialog"><button type="submit">戻る</button></form></div>
+  <div class="receipt-body">
+    <p class="counter-venue">12/11 横浜アリーナ ハロショ臨時店</p>
+    <ol id="counter-list" aria-label="注文する商品"></ol>
+    <p id="counter-total"></p>
+    <div class="counter-actions">
+      <button type="button" id="counter-copy" class="counter-action">テキストをコピー</button>
+      <button type="button" id="counter-image" class="counter-action">PNG画像を作る</button>
+      <a id="counter-download" class="counter-action" download="ハロショ臨時店-注文メモ.png" hidden>PNGを保存</a>
+    </div>
+    <p id="counter-status" class="meta" role="status"></p>
+    <textarea id="counter-copy-fallback" aria-label="注文メモのテキスト" rows="7" readonly hidden></textarea>
+    <img id="counter-preview" alt="注文メモのPNG画像" hidden>
   </div>
 </dialog>
 </html>
