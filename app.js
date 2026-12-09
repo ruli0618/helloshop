@@ -290,10 +290,12 @@ const counterTotal = get('counter-total');
 const counterStatus = get('counter-status');
 const counterPreview = get('counter-preview');
 const counterDownload = get('counter-download');
+const counterPhoto = get('counter-photo');
 const counterFallback = get('counter-copy-fallback');
 const counterVenue = counterDialog.querySelector('.counter-venue').textContent;
 let counterItems = [];
 let counterImageUrl;
+let counterShareData;
 
 get('open-counter').onclick = () => {
   counterItems = rows.filter(row => row.qty > 0).map(({counterName,variant,qty,price}) => ({counterName,variant,qty,price}));
@@ -407,18 +409,37 @@ get('counter-image').onclick = () => {
       counterImageUrl = URL.createObjectURL(blob);
       counterPreview.src = counterDownload.href = counterImageUrl;
       counterPreview.hidden = counterDownload.hidden = false;
-      counterStatus.textContent = '「PNGを保存」を押すか、スマホではプレビューを長押しして保存できます。';
+      const file = new File([blob],counterDownload.download,{type:'image/png'});
+      counterShareData = {files:[file]};
+      counterPhoto.hidden = !(typeof navigator.share === 'function' && navigator.canShare?.(counterShareData));
+      counterStatus.textContent = counterPhoto.hidden ?
+        '写真に保存するには、プレビューを長押しして、画像を保存する項目を選んでください。' :
+        '「写真に保存…」を押し、共有メニューで「画像を保存」などを選んでください。';
     },'image/png');
   } catch {
     counterStatus.textContent = '画像を作れませんでした。テキストのコピーをお試しください。';
   }
 };
+counterPhoto.onclick = async () => {
+  if (!counterShareData) return;
+  counterPhoto.disabled = true;
+  try {
+    await navigator.share(counterShareData);
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      counterStatus.textContent = '共有メニューを開けませんでした。プレビューを長押しして画像を保存するか、「ファイルに保存」を使ってください。';
+    }
+  } finally {
+    counterPhoto.disabled = false;
+  }
+};
 counterDialog.addEventListener('close', () => {
-  counterFallback.hidden = counterPreview.hidden = counterDownload.hidden = true;
+  counterFallback.hidden = counterPreview.hidden = counterDownload.hidden = counterPhoto.hidden = true;
   counterFallback.value = '';
   counterPreview.removeAttribute('src');
   counterDownload.removeAttribute('href');
   if (counterImageUrl) URL.revokeObjectURL(counterImageUrl);
   counterImageUrl = undefined;
+  counterShareData = undefined;
 });
 refresh();
