@@ -323,18 +323,25 @@ get('open-counter').onclick = () => {
 };
 
 get('counter-copy').onclick = async () => {
+  const items = counterItems;
   const lines = counterItems.map(item => item.counterName+(item.variant ? '（'+item.variant+'）' : '')+' × '+item.qty+'点');
   const order = ['注文メモ',counterVenue,'',...lines,'',counterTotal.textContent].join('\n');
+  counterFallback.value = order;
+  counterFallback.hidden = false;
   try {
     await navigator.clipboard.writeText(order);
-    counterFallback.hidden = true;
-    counterStatus.textContent = '注文メモをコピーしました。';
+    if (counterDialog.open && counterItems === items) {
+      counterStatus.textContent = '注文メモをコピーしました。下のテキストから手動でもコピーできます。';
+    }
   } catch {
-    counterFallback.value = order;
-    counterFallback.hidden = false;
+    if (!counterDialog.open || counterItems !== items) return;
     counterFallback.focus();
     counterFallback.select();
-    counterStatus.textContent = 'テキストを選択しました。コピー操作で保存できます。';
+    counterFallback.setSelectionRange(0,order.length);
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    counterStatus.textContent = copied ? '注文メモをコピーしました。' :
+      '下のテキストを長押しして「すべてを選択」→「コピー」を選んでください。';
   }
 };
 
